@@ -11,9 +11,9 @@ is reported as `differs`, or `no local file` if no candidate contains the tile. 
 source name (`_YYYY.tif` or `_xxYY.tif`).
 
 Examples (bwtreenet env):
-    python scripts/63_paper3_grey_identity.py --prefix sth --tiles data/processed/sth/tiles/images \
+    python scripts/63_paper3_grey_identity.py --prefix sth_ --tiles data/processed/sth/tiles/images \
         --src data/raw/sth/rgb_latest_sth --out ~/paper3_checks/sth_grey_identity.csv
-    python scripts/63_paper3_grey_identity.py --prefix malmo --tiles data/processed/malmo/tiles/images \
+    python scripts/63_paper3_grey_identity.py --prefix malmo_ --tiles data/processed/malmo/tiles/images \
         --src data/raw/malmo/rgbi_latest --out ~/paper3_checks/malmo2024_grey_identity.csv
 """
 import argparse, csv, os, re, sys
@@ -50,7 +50,7 @@ def grey(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--prefix", required=True, help="tile name prefix, e.g. sth, malmo, gtb_2016, gtb_3 (2024)")
+    ap.add_argument("--prefix", required=True, help="plain tile name prefix, e.g. sth_, malmo_, gtb_2016_, gtb_3 (Gothenburg 2024)")
     ap.add_argument("--tiles", required=True, help="folder of stored grey tiles")
     ap.add_argument("--src", required=True, nargs="+", help="folder(s) with RGB / RGBI source rasters")
     ap.add_argument("--split", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
@@ -69,7 +69,7 @@ def main():
     rows = {}
     tdir = os.path.expanduser(a.tiles)
     for f in sorted(os.listdir(tdir)):
-        if not (f.startswith(a.prefix + "_") and f.endswith(".tif")):
+        if not (f.startswith(a.prefix) and f.endswith(".tif")):
             continue
         gt = gdal.Open(os.path.join(tdir, f), gdal.GA_ReadOnly).GetGeoTransform()
         x0, y1 = gt[0], gt[3]
@@ -80,6 +80,8 @@ def main():
                          share_equal="", max_abs_diff="", candidates=len(cand))
         for p in cand:
             tiles[p].append((tid, f, x0, y1))
+    if not rows:
+        sys.exit(f"no tiles in {tdir} start with {a.prefix!r}")
     print(f"{len(rows)} tiles, {len(srcs)} source files, {len(tiles)} sources contain tiles", flush=True)
 
     for p in sorted(tiles):
