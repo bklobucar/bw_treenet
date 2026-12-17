@@ -49,9 +49,37 @@ def table(head, rows):
                      ["| " + " | ".join(str(c) for c in r) + " |" for r in rows])
 
 
-def main():
-    if os.path.exists(OUT) and "--force" not in sys.argv:
-        sys.exit(f"{OUT} exists: the split is locked (--force to rebuild)")
+def choose(use, blocked, low, high, kmin=2, kmax=MAX_SHEETS, need=("t_closed", "t_lawn")):
+    """Set of sheets with low..high of the tiles in `use` whose stratum mix is closest to the rest.
+
+    Returns ((score, sheets, share), number of sets in the size range, strict). strict: the set has at least the
+    rest's share of every stratum in `need`; if no set has, the closest set is returned, strict=False.
+    """
+    S = defaultdict(list)
+    for r in use:
+        S[r["sheet"]].append([r[k] for k in MIX])
+    names = sorted(S)
+    n = np.array([len(S[s]) for s in names], float)
+    tot = np.array([np.nansum(S[s], 0) for s in names]); cnt = np.array([(~np.isnan(S[s])).sum(0) for s in names])
+    sd = np.nanstd(np.concatenate([S[s] for s in names]), 0)
+    cand = [i for i, s in enumerate(names) if s not in blocked and cnt[i].min() == n[i]]
+    best, tried = {True: None, False: None}, 0
+    for k in range(kmin, kmax + 1):
+        for c in itertools.combinations(cand, k):
+            c = list(c); share = n[c].sum() / n.sum()
+            if not low <= share <= high:
+                continue
+            tried += 1
+            te = tot[c].sum(0) / cnt[c].sum(0); tr = (tot.sum(0) - tot[c].sum(0)) / (cnt.sum(0) - cnt[c].sum(0))
+            ok = all(te[MIX.index(q)] >= tr[MIX.index(q)] for q in need)
+            score = float((np.abs(te - tr) / sd).sum())
+            if best[ok] is None or score < best[ok][0] - 1e-9:
+                best[ok] = (score, [names[i] for i in c], share)
+    return best[True] or best[False], tried, best[True] is not None
+
+
+def load():
+    """tile rows with numeric strata, the reason for exclusion (why) and the sheets that touch an EVAL area"""
     rows = list(csv.DictReader(open("results/paper3/tile_stats.csv")))
     assert len(rows) == 4461
     ev = {k: boxes(p) for k, p in EVAL.items()}
@@ -67,31 +95,18 @@ def main():
             r[k] = num(r[k])
         r["t_closed"] = float(r["closed"] >= 0.30)
         r["t_lawn"] = np.nan if np.isnan(r["grass"]) else float(r["grass"] >= 0.15 and r["built"] >= 0.20)
+    return rows, blocked
+
+
+def main():
+    if os.path.exists(OUT) and "--force" not in sys.argv:
+        sys.exit(f"{OUT} exists: the split is locked (--force to rebuild)")
+    rows, blocked = load()
     test, note = set(), []
     for city in ("malmo", "gtb", "sth"):
         use = [r for r in rows if r["city"] == city and not r["why"]]
-        S = defaultdict(list)
-        for r in use:
-            S[r["sheet"]].append([r[k] for k in MIX])
-        names = sorted(S)
-        n = np.array([len(S[s]) for s in names], float)
-        tot = np.array([np.nansum(S[s], 0) for s in names]); cnt = np.array([(~np.isnan(S[s])).sum(0) for s in names])
-        sd = np.nanstd(np.concatenate([S[s] for s in names]), 0)
-        cand = [i for i, s in enumerate(names) if s not in blocked and cnt[i].min() == n[i]]
-        best, tried = None, 0
-        for k in range(2, MAX_SHEETS + 1):
-            for c in itertools.combinations(cand, k):
-                c = list(c); share = n[c].sum() / n.sum()
-                if not LOW <= share <= HIGH:
-                    continue
-                tried += 1
-                te = tot[c].sum(0) / cnt[c].sum(0); tr = (tot.sum(0) - tot[c].sum(0)) / (cnt.sum(0) - cnt[c].sum(0))
-                if te[-1] < tr[-1] or te[-2] < tr[-2]:
-                    continue
-                score = float((np.abs(te - tr) / sd).sum())
-                if best is None or score < best[0] - 1e-9:
-                    best = (score, [names[i] for i in c], share)
-        assert best, city
+        best, tried, strict = choose(use, blocked, LOW, HIGH)
+        assert best and strict, city
         test |= {(city, s) for s in best[1]}
         note.append((city, ", ".join(best[1]), f"{100 * best[2]:.1f} %", tried))
     for r in rows:
