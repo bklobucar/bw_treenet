@@ -4,7 +4,7 @@
 Read-only on all data. For every tile in --tiles (prefix --prefix), every raster in --src (one or more folders,
 not recursive) whose extent contains the tile is a candidate. Grey is rebuilt exactly as 03 / 07 did it: each of
 bands 1-3 read with GDAL ReadAsArray(buf_xsize, buf_ysize) at 0.5 m (nearest), then floor((R + G + B) / 3) as uint8,
-over the whole source file. The tile window is taken from the tile's own geotransform.
+over the whole source file, ignoring internal overviews. The tile window is taken from the tile's own geotransform.
 
 A tile is `identical` if at least one candidate matches every pixel; `source` names it. Otherwise the best candidate
 is reported as `differs`, or `no local file` if no candidate contains the tile. The flight year is read from the
@@ -37,8 +37,11 @@ def year_of(name):
 
 
 def grey(path):
-    """Whole-file band-mean grey at 0.5 m, as in 03 / 07."""
-    ds = gdal.Open(path, gdal.GA_ReadOnly); gt = ds.GetGeoTransform()
+    """Whole-file band-mean grey at 0.5 m, as in 03 / 07. Internal overviews are ignored: the files 03 / 07 read had
+    none, and the catalogue (COG) downloads do, so GDAL would otherwise read the averaged 0.5 m overview instead of
+    sampling the 0.25 m pixels (nearest)."""
+    ds = gdal.OpenEx(path, gdal.OF_RASTER | gdal.OF_READONLY, open_options=["OVERVIEW_LEVEL=NONE"])
+    gt = ds.GetGeoTransform()
     s = abs(gt[1]) / RES; w, h = int(ds.RasterXSize * s), int(ds.RasterYSize * s)
     if ds.RasterCount < 3:
         sys.exit(f"{path}: {ds.RasterCount} band(s), need RGB")
