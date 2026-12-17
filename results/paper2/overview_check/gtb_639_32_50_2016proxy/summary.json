@@ -1,0 +1,82 @@
+{
+ "build": {
+  "sources": [
+   "data/raw/gtb/orto-g2-2016/rgb/o63950_3200_25_fm16.tif",
+   "data/raw/gtb/orto-g2-2016/rgb/o63950_3225_25_fm16.tif",
+   "data/raw/gtb/orto-g2-2016/rgb/o63975_3200_25_fm16.tif",
+   "data/raw/gtb/orto-g2-2016/rgb/o63975_3225_25_fm16.tif"
+  ],
+  "overviews": {
+   "o63950_3200_25_fm16.tif": 5,
+   "o63950_3225_25_fm16.tif": 5,
+   "o63975_3200_25_fm16.tif": 5,
+   "o63975_3225_25_fm16.tif": 5
+  },
+  "bands": 3,
+  "current_vs_noovr": {
+   "mean_abs_diff": 5.8035,
+   "pct_identical": 12.2777,
+   "max_abs_diff": 192,
+   "px": 100000000
+  },
+  "current_vs_ovr0": {
+   "mean_abs_diff": 0.0,
+   "pct_identical": 100.0,
+   "max_abs_diff": 0,
+   "px": 100000000
+  },
+  "gdalwarp": "GDAL 3.13.3 \"Iowa City\", released 2026/08/13"
+ },
+ "compare": {
+  "valid_km2": 13.138,
+  "cover_current": 29.688,
+  "cover_noovr": 29.696,
+  "iou": 0.9626,
+  "agreement": 98.87,
+  "diff_pp": -0.008,
+  "bins_by": "noovr prediction",
+  "windows": 185,
+  "bins": [
+   {
+    "bin": "0-10 %",
+    "windows": 41,
+    "area_share": 22.0,
+    "cover_current": 5.98,
+    "cover_noovr": 5.96,
+    "diff_pp": 0.02
+   },
+   {
+    "bin": "10-25 %",
+    "windows": 57,
+    "area_share": 30.9,
+    "cover_current": 17.19,
+    "cover_noovr": 17.18,
+    "diff_pp": 0.01
+   },
+   {
+    "bin": "25-50 %",
+    "windows": 62,
+    "area_share": 33.5,
+    "cover_current": 35.92,
+    "cover_noovr": 35.95,
+    "diff_pp": -0.03
+   },
+   {
+    "bin": "50-75 %",
+    "windows": 13,
+    "area_share": 7.1,
+    "cover_current": 60.71,
+    "cover_noovr": 60.72,
+    "diff_pp": -0.01
+   },
+   {
+    "bin": "75-100 %",
+    "windows": 12,
+    "area_share": 6.5,
+    "cover_current": 84.88,
+    "cover_noovr": 84.98,
+    "diff_pp": -0.1
+   }
+  ]
+ }
+}
