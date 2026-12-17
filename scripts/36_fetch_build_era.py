@@ -10,6 +10,9 @@ Output: data/raw/<city>/<era>_OF_gray_<suffix>/<sheet>_<flight year>.tif   (Byte
 Grayscale = floor((R + G + B) / 3) after resampling to 0.5 m with NEAREST neighbour. That is exactly what
 07_prepare_tiles_all_cities.py did for the modern training tiles (GDAL ReadAsArray with buf_xsize uses
 nearest by default, then the band mean, then uint8 truncation). Pan (1-band) tiles are copied through.
+The catalogue files are COGs with internal overviews, and gdalwarp reads an overview by default when it
+downsamples, so the warp passes -ovr NONE to sample the full-resolution data (added 2026-12-17; eras built
+before then most likely used the averaged overview -- see results/paper2/overview_check.md).
 RT90 tiles (2004/2005 collections) are reprojected to SWEREF 99 TM in the same gdalwarp call.
 
 Login: your Geotorget user name and password, typed at the prompt, held in memory only, sent as HTTP
@@ -195,10 +198,15 @@ def main():
                 local.append(d)
             x0, y0, x1, y1 = sheet_box(sheet)
             tmp = os.path.join(work, f"_{sheet}_warp.tif")
+            # -ovr NONE: the downloads are COGs with internal overviews (0.5 m, 1 m, ...); without it gdalwarp reads
+            # the averaged overview instead of sampling the full-resolution data with -r. See
+            # results/paper2/overview_check.md (eras built before 2026-12-17 were built without this flag).
             run(["gdalwarp", "-overwrite", "-t_srs", "EPSG:3006", "-te", str(x0), str(y0), str(x1), str(y1),
-                 "-tr", "0.5", "0.5", "-r", a.resampling, "-dstnodata", "0", "-co", "TILED=YES",
+                 "-tr", "0.5", "0.5", "-r", a.resampling, "-ovr", "NONE", "-dstnodata", "0", "-co", "TILED=YES",
                  "-multi", "-wo", "NUM_THREADS=ALL_CPUS", *local, tmp], a.dry_run)
             spec = info[tl[0]]["spec"]
+            # gdal_translate and the grey step below read only the warp output (tmp) at its own size, which has no
+            # overviews, so no overview flag is needed there (results/paper2/overview_check.md).
             if spec == "pan":
                 run(["gdal_translate", "-b", "1", "-ot", "Byte", "-a_nodata", "0",
                      "-co", "COMPRESS=LZW", "-co", "TILED=YES", tmp, out], a.dry_run)

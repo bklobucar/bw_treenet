@@ -8,7 +8,7 @@ downsamples, so "nearest" may really be the averaged overview. The training tile
 from files without overviews. For one sheet this script:
 
   build    makes the grey sheet three ways, all with 36's exact gdalwarp + grey code:
-             current   36 as it is (gdalwarp default, -ovr AUTO)
+             current   36 as it was before 2026-12-17 (gdalwarp default, -ovr AUTO); 36 now passes -ovr NONE
              noovr     the same plus -ovr NONE (nearest from the full-resolution data)
              ovr0      the same plus -ovr 0 (forced first overview), to show which one `current` equals
            and reports mean abs diff / % identical between them (and a cluster-built sheet, --cluster).
