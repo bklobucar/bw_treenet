@@ -2,6 +2,24 @@ import numpy as np
 import cv2
 import albumentations as A
 
+# Images arrive as (C, H, W) from the loaders (Forest_dataset: C = 1; Paper 3: C = 1, 3 or 4) or as (H, W).
+# Every transform works on one (H, W) or (H, W, C) array, so geometric and blur changes hit all channels
+# identically. Before, (C, H, W) input was cut to image[0], so bands 2..C were silently dropped.
+# For C = 1 the work array is image[0] exactly as before, so single-band results are unchanged.
+
+def _split(image):
+    """(work array, function that turns a work array back into the input layout)."""
+    if image.ndim == 2:
+        return image, lambda x: x
+    if image.shape[0] == 1:
+        return image[0], lambda x: x[np.newaxis, :, :]
+    return np.ascontiguousarray(image.transpose(1, 2, 0)), lambda x: np.ascontiguousarray(x.transpose(2, 0, 1))
+
+
+def _mask2d(m):
+    """Per-pixel mask for the label from a per-channel mask: all channels true."""
+    return m if m.ndim == 2 else m.all(axis=-1)
+
 class RandomDistortion():
     def __init__(self, prob=0.9):
         super(RandomDistortion, self).__init__()
@@ -9,10 +27,7 @@ class RandomDistortion():
 
     def __call__(self, image, label):
         if np.random.rand() < self.prob:
-            if len(image.shape) == 3:
-                new_image = image[0]
-            else:
-                new_image = image
+            new_image, restore = _split(image)
             trans = A.Compose([
                 A.OneOf([
                     A.ElasticTransform(
@@ -33,10 +48,7 @@ class RandomDistortion():
             new_image = x['image']
             label = x['mask']
 
-            if(len(image.shape)) == 3:
-                image = new_image[np.newaxis, :, :]
-            else:
-                image = new_image
+            image = restore(new_image)
         return image, label
 
 class RandomFlip():
@@ -45,10 +57,7 @@ class RandomFlip():
         self.prob = prob
 
     def __call__(self, image, label):
-        if len(image.shape) == 3:
-            new_image = image[0]
-        else:
-            new_image = image
+        new_image, restore = _split(image)
 
         trans = A.Compose([
             A.OneOf([
@@ -61,10 +70,7 @@ class RandomFlip():
         new_image = x['image']
         label = x['mask']
 
-        if(len(image.shape)) == 3:
-            image = new_image[np.newaxis, :, :]
-        else:
-            image = new_image
+        image = restore(new_image)
         return image, label
 
 class RandomBlur():
@@ -74,10 +80,7 @@ class RandomBlur():
 
     def __call__(self, image, label):
         if np.random.rand() < self.prob:
-            if len(image.shape) == 3:
-                new_image = image[0]
-            else:
-                new_image = image
+            new_image, restore = _split(image)
 
             if np.random.rand() < 0.5:
                 crop_rate = [0.2, 0.4]
@@ -126,10 +129,7 @@ class RandomBlur():
                 label[w1:w1+crop_w, h1:h1 +
                       crop_h] = blur_label[:, :]
 
-            if(len(image.shape)) == 3:
-                image = new_image[np.newaxis, :, :]
-            else:
-                image = new_image
+            image = restore(new_image)
         return image, label
 
 class RandomNoise():
@@ -160,10 +160,7 @@ class RandomRoll():
 
     def __call__(self, image, label):
         if np.random.rand() < self.prob:
-            if(len(image.shape)) == 3:
-                new_image = image[0]
-            else:
-                new_image = image
+            new_image, restore = _split(image)
             # new_image = cv2.resize(new_image,[1000,1000])
             A = new_image.shape[0] / 2.0
             w = 1 / new_image.shape[1]
@@ -176,17 +173,14 @@ class RandomRoll():
 
             if np.random.rand() < 0.5:
                 for i in range(new_image.shape[0]):
-                    new_image[:, i] = np.roll(new_image[:, i], int(sin(i)))
+                    new_image[:, i] = np.roll(new_image[:, i], int(sin(i)), axis=0)
                     label[:, i] = np.roll(label[:, i], int(sin(i)))
             else:
                 for i in range(new_image.shape[0]):
-                    new_image[:, i] = np.roll(new_image[:, i], int(cos(i)))
+                    new_image[:, i] = np.roll(new_image[:, i], int(cos(i)), axis=0)
                     label[:, i] = np.roll(label[:, i], int(cos(i)))
 
-            if(len(image.shape)) == 3:
-                image = new_image[np.newaxis, :, :]
-            else:
-                image = new_image
+            image = restore(new_image)
         return image, label
 
 class RandomBrightness():
@@ -204,10 +198,7 @@ class RandomBrightness():
             new_image[new_image < 0] = 0
             image = new_image.astype(image.dtype)
             if np.random.rand() < 0.3:
-                if len(image.shape) == 3:
-                    new_image = image[0]
-                else:
-                    new_image = image
+                new_image, restore = _split(image)
                 crop_rate = [0.6, 0.7]
                 h = new_image.shape[0]
                 w = new_image.shape[1]
@@ -229,10 +220,7 @@ class RandomBrightness():
 
                 new_image[w1:w1+crop_w, h1:h1 +
                           crop_h] = bright_map[w1:w1+crop_w, h1:h1+crop_h]
-                if(len(image.shape)) == 3:
-                    image = new_image[np.newaxis, :, :]
-                else:
-                    image = new_image
+                image = restore(new_image)
         return image, label
 
 class RandomScratch():
@@ -242,10 +230,7 @@ class RandomScratch():
 
     def __call__(self, image, label):
         if np.random.rand() < self.prob:
-            if(len(image.shape)) == 3:
-                new_image = image[0]
-            else:
-                new_image = image
+            new_image, restore = _split(image)
                 
             times = int(np.random.rand()/0.4)+1
             
@@ -272,7 +257,8 @@ class RandomScratch():
                 scratch_label_pad = scratch_label_pad[:, np.newaxis]
 
                 scratch_map = np.pad(
-                    scratch_map_pad,  ((0, 0), (scratch_map.shape[1]-1, 0)), mode='edge')
+                    scratch_map_pad,  ((0, 0), (scratch_map.shape[1]-1, 0)) + ((0, 0),) * (scratch_map.ndim - 2),
+                    mode='edge')
                 scratch_label = np.pad(
                     scratch_label_pad,  ((0, 0), (scratch_label.shape[1]-1, 0)), mode='edge')
 
@@ -283,14 +269,11 @@ class RandomScratch():
                     scratch_map = cv2.warpAffine(scratch_map, M, (crop_h, crop_w))
                     scratch_label = cv2.warpAffine(
                         scratch_label, M, (crop_h, crop_w))
-                    location = scratch_map == 0
+                    location = _mask2d(scratch_map == 0)
                     scratch_map[scratch_map == 0] = crop_map_ori[scratch_map == 0]
                     scratch_label[location] = crop_label_ori[location]
                 new_image[w1:w1+crop_w, h1:h1 + crop_h] = scratch_map
                 label[w1:w1+crop_w, h1:h1 + crop_h] = scratch_label
 
-            if(len(image.shape)) == 3:
-                image = new_image[np.newaxis, :, :]
-            else:
-                image = new_image
+            image = restore(new_image)
         return image, label
