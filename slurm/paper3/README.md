@@ -1,6 +1,6 @@
 # Paper 3 training jobs (Arrhenius, GH200)
 
-Nothing here has been submitted. Run every command yourself, on the cluster login node, from the project folder.
+Nothing here has been submitted. Claude submits jobs only after Blaž's OK for each submission (job count and GPU hours stated); see CLAUDE.md, "Reaching the cluster".
 
 | file | what |
 |---|---|
@@ -45,13 +45,26 @@ cd /nobackup/proj/disk/naiss2026-4-1108/personal/bklobucar/bw_treenet && srun -A
 - The starting weights `models/paper3/init/grey_init_seed<S>.pt` are written by the first job that needs them. They
   are deterministic, and every run records their sha256 in `run.json`.
 
-## 2. Submit training: 5 variants x 3 seeds = 15 jobs
+## 2. Submit training: 5 variants x 3 seeds = 15 jobs, in two waves
+
+NAISS rule: **never more than 10 queued or running jobs at once.** Array tasks count, and so do jobs waiting on a
+dependency. So submit in two waves, and submit wave 2 only when `squeue -u $USER` shows no Paper 3 job left.
+
+**Wave 1: variants 1, 2 and 3, 3 seeds each (9 jobs, about 30-50 GH200 GPU-h at 80 epochs).**
 
 ```bash
-cd /nobackup/proj/disk/naiss2026-4-1108/personal/bklobucar/bw_treenet && for v in v1_grey_mean v2_grey_bt601 v3_rgb v4_rgbi v5_grey_film; do sbatch --array=0-2 slurm/paper3/train_$v.sh; done
+cd /nobackup/proj/disk/naiss2026-4-1108/personal/bklobucar/bw_treenet && for v in v1_grey_mean v2_grey_bt601 v3_rgb; do sbatch --array=0-2 slurm/paper3/train_$v.sh; done
 ```
 
-To start with one seed per variant:
+**Wave 2: variants 4 and 5, 3 seeds each (6 jobs, about 22-36 GH200 GPU-h at 80 epochs).** Only after wave 1 has
+left the queue.
+
+```bash
+squeue -u $USER -h | wc -l
+cd /nobackup/proj/disk/naiss2026-4-1108/personal/bklobucar/bw_treenet && for v in v4_rgbi v5_grey_film; do sbatch --array=0-2 slurm/paper3/train_$v.sh; done
+```
+
+To start with one seed per variant instead (5 jobs):
 
 ```bash
 cd /nobackup/proj/disk/naiss2026-4-1108/personal/bklobucar/bw_treenet && for v in v1_grey_mean v2_grey_bt601 v3_rgb v4_rgbi v5_grey_film; do sbatch slurm/paper3/train_$v.sh 42; done
@@ -77,7 +90,7 @@ cd /nobackup/proj/disk/naiss2026-4-1108/personal/bklobucar/bw_treenet && sbatch 
 cd /nobackup/proj/disk/naiss2026-4-1108/personal/bklobucar/bw_treenet && sbatch slurm/paper3/evaluate.sh
 ```
 
-- Or chain it to the training jobs with `sbatch --dependency=afterok:<id1>:<id2>:... slurm/paper3/evaluate.sh`.
+- Submit it after the last training job has finished. A dependency-chained job counts towards the 10-job limit while it waits.
 - Results: `results/paper3/eval/{counts,metrics,paired}.csv` and `report.md`.
 - The evaluation is resumable: (variant, seed) pairs already in `counts.csv` are skipped.
 
