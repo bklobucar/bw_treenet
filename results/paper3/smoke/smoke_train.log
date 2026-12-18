@@ -1,0 +1,25 @@
+[cfg] p3_v1_grey_mean seed 42: variant 1 (1 band), train 100, val 16, batch 2, cuda:0 NVIDIA GeForce RTX 4070 Ti SUPER, init grey_init_seed42.pt
+epoch 000 (before training)  val=0.7241  val_iou=0.0846
+epoch 001/80  train=0.6908  val=0.6760  val_iou=0.2631  lr=1.00e-03  0.4 min
+  --> best val IoU 0.2631: /home/bklobucar/bw_treenet/models/paper3_smoke/p3_v1_grey_mean/seed42/best.pt
+done. best val IoU 0.2631
+[cfg] p3_v2_grey_bt601 seed 42: variant 2 (1 band), train 100, val 16, batch 2, cuda:0 NVIDIA GeForce RTX 4070 Ti SUPER, init grey_init_seed42.pt
+epoch 000 (before training)  val=0.7253  val_iou=0.0845
+epoch 001/80  train=0.6920  val=0.6834  val_iou=0.2241  lr=1.00e-03  0.4 min
+  --> best val IoU 0.2241: /home/bklobucar/bw_treenet/models/paper3_smoke/p3_v2_grey_bt601/seed42/best.pt
+done. best val IoU 0.2241
+[cfg] p3_v3_rgb seed 42: variant 3 (3 band), train 100, val 16, batch 2, cuda:0 NVIDIA GeForce RTX 4070 Ti SUPER, init grey_init_seed42.pt
+epoch 000 (before training)  val=0.7241  val_iou=0.0849
+epoch 001/80  train=0.6915  val=0.6841  val_iou=0.3377  lr=1.00e-03  0.5 min
+  --> best val IoU 0.3377: /home/bklobucar/bw_treenet/models/paper3_smoke/p3_v3_rgb/seed42/best.pt
+done. best val IoU 0.3377
+[cfg] p3_v4_rgbi seed 42: variant 4 (4 band), train 100, val 16, batch 2, cuda:0 NVIDIA GeForce RTX 4070 Ti SUPER, init grey_init_seed42.pt
+epoch 000 (before training)  val=0.7241  val_iou=0.0849
+epoch 001/80  train=0.6760  val=0.6446  val_iou=0.4345  lr=1.00e-03  0.5 min
+  --> best val IoU 0.4345: /home/bklobucar/bw_treenet/models/paper3_smoke/p3_v4_rgbi/seed42/best.pt
+done. best val IoU 0.4345
+[cfg] p3_v5_grey_film seed 42: variant 5 (1 band), train 100, val 16, batch 2, cuda:0 NVIDIA GeForce RTX 4070 Ti SUPER, init grey_init_seed42.pt
+epoch 000 (before training)  val=0.7204  val_iou=0.0772
+epoch 001/80  train=0.7001  val=0.6961  val_iou=0.2390  lr=1.00e-03  0.4 min
+  --> best val IoU 0.2390: /home/bklobucar/bw_treenet/models/paper3_smoke/p3_v5_grey_film/seed42/best.pt
+done. best val IoU 0.2390

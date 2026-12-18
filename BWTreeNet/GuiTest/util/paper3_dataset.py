@@ -35,8 +35,9 @@ VARIANT_NAMES = {1: "grey_mean", 2: "grey_bt601", 3: "rgb", 4: "rgbi", 5: "grey_
 
 
 def _degrader(seed=None):
-    if ROOT not in sys.path:
-        sys.path.insert(0, ROOT)
+    scripts = os.path.join(ROOT, "scripts")                 # the tracked copy (07_train_v18.py imports it from there)
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
     from historical_degradation import HistoricalDegradation
     return HistoricalDegradation(seed=seed)
 

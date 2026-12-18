@@ -1,0 +1,38 @@
+{
+ "threshold": {
+  "gtb2016": {
+   "v_otsu": 100,
+   "v_dark": 64,
+   "nir": 80
+  },
+  "gtb2024": {
+   "v_otsu": 104,
+   "v_dark": 65,
+   "nir": 80
+  },
+  "malmo2024": {
+   "v_otsu": 115,
+   "v_dark": 88,
+   "nir": 95
+  },
+  "sth2011": {
+   "v_otsu": 136,
+   "v_dark": 84,
+   "nir": 82
+  },
+  "sth2017": {
+   "v_otsu": 94,
+   "v_dark": 57,
+   "nir": 86
+  }
+ },
+ "training_tiles": {
+  "gtb2016": 60,
+  "gtb2024": 60,
+  "malmo2024": 60,
+  "sth2011": 60,
+  "sth2017": 60
+ },
+ "method": "pooled V = max(R,G,B) and NIR, every 4th pixel; v_otsu = Otsu (rgb rule), v_dark = Otsu of V <= v_otsu, nir = Otsu of NIR (nir rule)",
+ "status": "provisional: 60-point check per flight not done"
+}

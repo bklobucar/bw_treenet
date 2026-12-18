@@ -1,0 +1,80 @@
+{
+  "name": "p3_v4_rgbi",
+  "variant": 4,
+  "n_channels": 4,
+  "recipe": "v19 (scripts/07_train_v18.py); see scripts/71_paper3_make_configs.py for the departures",
+  "split_csv": "data/splits/paper3_split_v3.csv",
+  "rgbi_root": "data/processed/paper3_rgbi",
+  "label_root": "data/processed",
+  "train_split": "train",
+  "val_split": "val",
+  "test_split": "test",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "init": "scratch",
+  "init_dir": "models/paper3/init",
+  "luminance_enhancer": true,
+  "input_hw": 1000,
+  "n_class": 2,
+  "epochs": 80,
+  "batch_size": 8,
+  "num_workers": 4,
+  "optimizer": {
+    "type": "SGD",
+    "lr": 0.001,
+    "momentum": 0.9,
+    "weight_decay": 0.0001
+  },
+  "scheduler": {
+    "type": "ReduceLROnPlateau",
+    "mode": "max",
+    "monitor": "val_iou",
+    "factor": 0.5,
+    "patience": 3,
+    "min_lr": 1e-06
+  },
+  "early_stopping": {
+    "monitor": "val_iou",
+    "patience": 10
+  },
+  "loss": "IoULoss: 0.5 NLL + 0.5 (1 - soft IoU of class 1), label 255 ignored",
+  "val_metric": "val_iou = mean over val batches of the IoU of class 1 (label 255 ignored), as in 07",
+  "augmentations": [
+    {
+      "name": "RandomFlip",
+      "prob": 0.5
+    },
+    {
+      "name": "RandomBrightness",
+      "bright_range": 0.15,
+      "prob": 0.5
+    },
+    {
+      "name": "RandomNoise",
+      "noise_range": 10,
+      "prob": 0.3
+    },
+    {
+      "name": "RandomBlur",
+      "prob": 0.3
+    },
+    {
+      "name": "RandomDistortion",
+      "prob": 0.3
+    },
+    {
+      "name": "RandomScratch",
+      "prob": 0.3
+    },
+    {
+      "name": "RandomRoll",
+      "prob": 0.3
+    }
+  ],
+  "degrade_seed": 0,
+  "tf32": true,
+  "out_dir": "models/paper3"
+}
