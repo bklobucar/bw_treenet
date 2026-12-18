@@ -15,7 +15,19 @@ Maps urban tree canopy change from the 1960s to the present in Malmö, Gothenbur
 
 ### Reaching the cluster
 
-- **Until NAISS authorises AI-agent access for `naiss2026-4-1108`, never run commands on the cluster via `ssh arr`.** Edit, test and commit locally, and print the cluster commands as code blocks for Blaž to run himself. This overrides the points below.
+- **NAISS allows agent use (Viktor, Dec 2026). Everything the agent does counts as Blaž's own action, and misuse can suspend the account.** The rules below are binding.
+- **Allowed without asking** (via `ssh arr`, login node only, light commands):
+  - `mkdir`, `ls`, `du`, `df`, `find`, `git pull` / `git status`, `sha256sum` checks, reading logs and result files.
+  - rsync of data between this PC and the project folder. This is NAISS's recommended pattern: the agent runs locally, and data is synced.
+- **Ask Blaž first, every time:**
+  - `sbatch` or any job submission (state the job count and GPU hours), `scancel`, `salloc` / `interactive`, `srun`.
+  - Anything that deletes or overwrites data on the cluster.
+  - Anything that runs more than ~1 min or uses noticeable CPU or memory on the login node (GDAL, Python processing, large tar/zip). These go in a job instead.
+- **Never:**
+  - Heavy or sustained processing on login nodes.
+  - More than 10 queued or running jobs at once (array tasks count as jobs).
+  - Work outside the BWTreeNet project scope on this allocation.
+  - Touching other project members' folders outside `personal/bklobucar/`.
 - Use `ssh arr '<cmd>'`. The connection is shared (ControlMaster), and Blaž logs in himself each day with a password plus a code.
 - If `ssh arr` asks for a password, stop and ask him to log in. Never try to authenticate.
 - Move code with git: commit and push here, then `ssh arr 'cd <project dir> && git pull'`. Don't scp scripts.
@@ -35,7 +47,7 @@ Maps urban tree canopy change from the 1960s to the present in Malmö, Gothenbur
     conda activate gis        # GDAL CLI + Python bindings, no PyTorch
     # or: source ~/bw_setup.sh  (bwtreenet env: PyTorch)
     ```
-- `interactive` sessions are for Blaž to run by hand. Use `sbatch` jobs instead; a short `srun` with the same account flags is fine for quick checks.
+- `interactive` sessions are for Blaž to run by hand. Use `sbatch` jobs instead; a short `srun` with the same account flags is fine for quick checks, but like every job it needs Blaž's OK first.
 - **Lantmäteriet/Geotorget downloads** (`36_fetch_build_era.py`) need his Geotorget login. He runs these himself; never ask for or store the password.
 
 ## Data conventions
