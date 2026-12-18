@@ -33,7 +33,21 @@ Files:
 - `results/paper3/rgbi_tiles_sha256.txt`: checksums for checking the copy.
 - Log: `results/paper3/logs/rgbi_cut.log`; per-tile progress: `results/paper3/logs/rgbi_progress.csv`.
 
-## Important: overviews differ by flight
+## Methods note: resampling (decided 18 Dec 2026)
+
+All tiles are 0.5 m, nearest neighbour, on the grid of the stored grey tiles. The source pixels differ by flight:
+
+- **Malmö 2024 and Gothenburg 2024:** resampled from the **0.32 m internal overview** of the 0.16 m orthophotos (GDAL's
+  default overview choice). This is how the stored 2024 grey tiles were made.
+- **Gothenburg 2016 and Stockholm 2011 / 2017:** resampled from the full-resolution 0.25 m (or 0.5 m) pixels, with
+  overviews disabled.
+
+Every variant of a tile is computed from the same RGBI pixels. Variant 1 equals the stored grey tile and the labels'
+imagery for all 4,461 tiles. So the variants differ only in their bands, never in resampling.
+
+Decision: keep the default overviews for 2024. The details are below.
+
+## Background: overviews differ by flight
 
 The brief said to disable overviews everywhere. **That reproduces the stored grey tiles for Gothenburg 2016 and
 Stockholm only.** The 2024 grey tiles (Malmö and Gothenburg, 0.16 m COGs) were made with GDAL's default overview
@@ -87,8 +101,17 @@ all SHA-256 sums were unchanged, so the output is deterministic.
   - Buildings lean differently, so roofs are displaced by 1-12 px.
   - Where the content matches, the offset is (0, 0). This is not a georeferencing error.
 - Grey, RGB and labels are unaffected. Only the NIR band (variant 4, NDVI lawn stratum) is affected.
-- **Proposal:** keep them in variants 1, 2, 3 and 5. For the RGBI variant and the NDVI stratum, either drop these 6 tiles
-  or accept them (≈ 0.1 % of the 4,145 used tiles). I have not changed the split.
+- **Decision (18 Dec 2026):** the six tiles are `excluded` in **split v3** (reason `nir_seam`), from all variants
+  (paired design).
+  - `data/splits/paper3_split_v3.csv`, made by `scripts/70_paper3_make_split_v3.py`; summary in `split_summary_v3.md`.
+  - v2 is unchanged.
+  - Five of the tiles are on sheet 658_66_00. sth_664500_6586500 is on 658_66_50, at the same x = 664500 sheet edge.
+  - Their RGBI files stay on disk; the loader skips them.
+
+| | train | val | test | excluded | used |
+|---|---|---|---|---|---|
+| split v2 | 3,025 | 353 | 767 | 316 | 4,145 |
+| **split v3** | **3,020** | **353** | **766** | **322** | **4,139** |
 
 ## Loader and augmentation (code only, no training)
 
@@ -103,8 +126,8 @@ all SHA-256 sums were unchanged, so the output is deterministic.
   - In `train` it is random, and applied after the augmentations, as v19's `DegradeModern`. Each DataLoader worker
     gets its own generator.
   - In `val` / `test` it is fixed per tile: seeded from `(degrade_seed, crc32(tile_id))`.
-- Rows marked `excluded` are always dropped, and asking for `split="excluded"` raises an error. Sizes: train 3,025,
-  val 353, test 767, all 4,145.
+- The loader reads **split v3** by default. Rows marked `excluded` are always dropped, in every variant, and asking
+  for `split="excluded"` raises an error. Sizes: train 3,020, val 353, test 766, all 4,139.
 - Labels are read as in `Forest_dataset` (255 = ignore). The output has the same format: int32 (C, H, W), int64
   label, name.
 - **Check on real tiles:** variant 1 equals the stored grey for 45 / 45 real tiles (15 per split), and tifffile reads
@@ -125,10 +148,24 @@ all SHA-256 sums were unchanged, so the output is deterministic.
   - Variant definitions and floor edge cases, grey reproduction, `excluded` filter, variant 5 fixed outside train,
     and augmentation inside the loader.
   - Run with `python tests/test_augment_multiband.py`; pytest is not installed in `bwtreenet` here.
+- **Model input bands (`BWTreeNet/GuiTest/model/BWTreeNet.py`):** `BWTreeNet(2, n_channels=1 | 3 | 4)`. Variants
+  1, 2 and 5 use 1, variant 3 uses 3, and variant 4 uses 4 (`VARIANT_BANDS` in the loader).
+  - **Bands path:** only the first conv (`down1.singleconv.0`) sees all bands. Each band passes through the frozen
+    Luminance Enhancer and the `255 - x` inversion on its own.
+  - **Guide path:** the 1-band "original image" paths (the attention `x_ori / 255` in down1 / down2, and the three
+    SharpConnect branches) get a guide band, the band-mean grey `floor((R+G+B)/3)` (= variant 1), enhanced and
+    inverted the same way. NIR enters only through the first conv.
+  - **Initialisation:** `inflate_input_weights(state_dict, n)` turns any 1-band start (a fresh v19-recipe init, v12
+    or v19) into n-band weights. The first-conv kernel w becomes w/3 on each of R, G, B and 0 on NIR; everything else
+    is copied.
+  - With `n_channels=1` the forward pass is unchanged: bit-identical to the previous code with v19 weights.
+  - The fixed SharpConnect kernels are now `.clone()`d. Before, they were expanded views, and loading a state dict
+    into a fresh CPU model failed; on the GPU, `.cuda()` already made copies. The values are unchanged.
+  - **`tests/test_model_channels.py`: 4 tests pass.** With R = G = B (and any NIR), the RGB and RGBI models match the
+    1-band model at initialisation. Max probability difference: 8.5e-7 from a fresh init, 1.4e-6 from v19 weights
+    (TF32 off; with TF32 on, about 2.5e-4, rounding only). The class maps agree wherever the classes are not tied.
 - **Not done (outside this step):**
-  - The model is hard-coded to 1 input band (`BWTreeNet.n_channels = 1`, `SharpConnect(1, ...)`). Variants 3 and 4
-    need that changed before training.
-  - No training script uses `Paper3Dataset` yet.
+  - No training script uses `Paper3Dataset` or `n_channels` yet, and nothing was trained.
   - `RandomScratch` fails on images below about 100 px (its crop height rounds to 0). This was already so, and does
     not matter at 1000 px.
 

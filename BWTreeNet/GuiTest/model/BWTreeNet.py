@@ -3,6 +3,8 @@
 #   - nn.BatchNorm2d -> nn.GroupNorm(8, C) throughout (all our checkpoints depend on this)
 #   - nn.Softmax() -> nn.Softmax(dim=1)
 #   - Luminance Enhancer (Epoch99.pth) built into forward(), frozen, before the 255 - x inversion
+#   - n_channels = 1 (default, unchanged), 3 (RGB) or 4 (RGBI) for Paper 3; see BWTreeNet.__init__ and
+#     inflate_input_weights()
 # DO NOT load the released Swiss weights into this class: keys match but normalisation differs.
 # See notes/swiss_baseline.md.
 import torch
@@ -273,12 +275,12 @@ class SharpConnect(nn.Module):
                        [-1,  9, -1],
                        [-1, -1, -1]]]]
         KenForOri = torch.FloatTensor(KenForOri).expand(
-            in_ch_ori, in_ch_ori, 3, 3)
+            in_ch_ori, in_ch_ori, 3, 3).clone()   # clone: an expanded tensor cannot be loaded into (state_dict) on CPU
 
         KenForFtr = [[[[0, -1, 0],
                        [-1,  4, -1],
                        [0, -1, 0]]]]
-        KenForFtr = torch.FloatTensor(KenForFtr).expand(out_ch, in_ch, 3, 3)
+        KenForFtr = torch.FloatTensor(KenForFtr).expand(out_ch, in_ch, 3, 3).clone()
 
         self.SharpOri = nn.Conv2d(
             in_ch_ori, in_ch_ori, (3, 3), padding=1, bias=False)
@@ -316,10 +318,42 @@ class SharpConnect(nn.Module):
         return x
 
 
+FIRST_CONV = "down1.singleconv.0.weight"
+
+
+def inflate_input_weights(state_dict, n_channels):
+    """1-band BWTreeNet weights -> weights for an n_channels model (Paper 3 variants 3 and 4).
+
+    Only the first conv (down1.singleconv.0, 1 -> 32 channels) has an input-band axis. Its 1-band kernel w becomes
+    w/3 on each of R, G, B and 0 on NIR, so with R = G = B the multi-band model starts out identical to the 1-band
+    (band-mean) model (see BWTreeNet.forward). Every other tensor is copied unchanged. Works for any 1-band start:
+    a fresh v19-recipe initialisation, v12 or v19 weights. Returns a new dict; the input is not changed."""
+    if n_channels not in (1, 3, 4):
+        raise ValueError(f"n_channels must be 1, 3 or 4, got {n_channels}")
+    sd = dict(state_dict)
+    w = sd[FIRST_CONV]
+    if w.shape[1] != 1:
+        raise ValueError(f"{FIRST_CONV} has {w.shape[1]} input bands; need 1-band weights")
+    if n_channels > 1:
+        new = torch.zeros(w.shape[0], n_channels, *w.shape[2:], dtype=w.dtype, device=w.device)
+        new[:, :3] = w / 3.0
+        sd[FIRST_CONV] = new
+    return sd
+
+
 class BWTreeNet(nn.Module):
-    def __init__(self, n_class, bilinear=False):
+    def __init__(self, n_class, bilinear=False, n_channels=1):
+        """n_channels: 1 (grey; production and Paper 3 variants 1, 2, 5), 3 (RGB) or 4 (RGBI).
+
+        With n_channels > 1 only the first conv sees all bands (down1.singleconv: n_channels -> 32). Each band goes
+        through the frozen Luminance Enhancer and the 255 - x inversion on its own. The single-band "original image"
+        paths (attention x_ori / 255 in down1 and down2, the SharpConnect branches) are fed a guide band, the
+        band-mean grey floor((R + G + B) / 3) of the input (= variant 1), enhanced and inverted the same way. NIR
+        reaches the network only through the first conv. With n_channels = 1 the forward pass is the original one."""
         super(BWTreeNet, self).__init__()
-        self.n_channels = 1
+        if n_channels not in (1, 3, 4):
+            raise ValueError(f"n_channels must be 1, 3 or 4, got {n_channels}")
+        self.n_channels = n_channels
         self.n_class = n_class
         self.bilinear = bilinear
 
@@ -365,20 +399,36 @@ class BWTreeNet(nn.Module):
         else:
             print("WARNING: LE weights not found, running without LE")
 
-    def forward(self, x):
-        # Apply Luminance Enhancer on normalised [0,1] input
-        x_norm = x / 255.0
+    def _enhance_invert(self, x):
+        """Luminance Enhancer on [0, 1] input, then back to 0-255 and inverted; one band at a time."""
+        N, C, H, W = x.shape
         with torch.no_grad():
-            x_enhanced, _ = self.le(x_norm)
-        x = x_enhanced * 255.0
-        x = 255-x
+            x_enhanced, _ = self.le((x / 255.0).reshape(N * C, 1, H, W))
+        return 255 - x_enhanced.reshape(N, C, H, W) * 255.0
+
+    def forward(self, x):
+        if x.shape[1] != self.n_channels:
+            raise ValueError(f"model has n_channels={self.n_channels}, input has {x.shape[1]} bands")
+        if self.n_channels == 1:
+            # Apply Luminance Enhancer on normalised [0,1] input
+            x_norm = x / 255.0
+            with torch.no_grad():
+                x_enhanced, _ = self.le(x_norm)
+            x = x_enhanced * 255.0
+            x = 255-x
+            x_bands = x
+        else:
+            x = x.float()
+            x_bands = self._enhance_invert(x)                                   # all bands -> first conv
+            grey = torch.div(x[:, :3].sum(dim=1, keepdim=True), 3, rounding_mode="floor")
+            x = self._enhance_invert(grey)                                      # guide for the 1-band paths
         x_11 = x
         x_a2 = self.avgpool2(x)
         x_a4 = self.avgpool3(x_a2)
 
         x_m2 = self.maxpool2(x)
 
-        x1, x_s1 = self.down1(x, x_11)
+        x1, x_s1 = self.down1(x_bands, x_11)
 
         x2,x_s2 = self.down2(x1,x_m2)
         x3 = self.down3(x2)

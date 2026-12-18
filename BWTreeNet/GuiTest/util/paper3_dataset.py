@@ -3,7 +3,8 @@
 
 Tiles: data/processed/paper3_rgbi/<city>/<tile>.tif (4 x uint8: R, G, B, NIR; scripts/68_paper3_cut_rgbi.py).
 Labels: data/processed/<city>/tiles/labels/<tile>.tif (the existing labels; 255 = ignore, kept for the loss).
-Split: data/splits/paper3_split_v2.csv. Rows marked `excluded` are never loaded.
+Split: data/splits/paper3_split_v3.csv (= v2 plus 6 Stockholm 2011 NIR-seam tiles excluded; scripts/70). Rows marked
+`excluded` are never loaded, in any variant, so all variants use the same tiles: train 3,020, val 353, test 766.
 
 Variants (results/paper3/strata_definitions.md):
     1  greyscale, band mean   floor((R + G + B) / 3)                      1 band; = the stored grey tiles (production)
@@ -25,6 +26,7 @@ from torch.utils.data.dataset import Dataset
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 SPLIT_V2 = os.path.join(ROOT, "data", "splits", "paper3_split_v2.csv")
+SPLIT_V3 = os.path.join(ROOT, "data", "splits", "paper3_split_v3.csv")
 RGBI_ROOT = os.path.join(ROOT, "data", "processed", "paper3_rgbi")
 LABEL_ROOT = os.path.join(ROOT, "data", "processed")
 SPLITS = ("train", "val", "test")
@@ -72,7 +74,7 @@ def tile_seed(base, tile_id):
 
 
 class Paper3Dataset(Dataset):
-    def __init__(self, split_csv=SPLIT_V2, split="train", variant=1, rgbi_root=RGBI_ROOT, label_root=LABEL_ROOT,
+    def __init__(self, split_csv=SPLIT_V3, split="train", variant=1, rgbi_root=RGBI_ROOT, label_root=LABEL_ROOT,
                  transform=None, degrade_seed=0, cities=None):
         """split: 'train', 'val', 'test', a list of these, or None for all three. `excluded` rows are always
         dropped; asking for them raises ValueError. transform: list of f(image, label) -> (image, label) on
